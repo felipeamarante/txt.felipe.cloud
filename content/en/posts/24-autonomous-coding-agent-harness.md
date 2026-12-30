@@ -81,7 +81,7 @@ Two flags look scary and aren't. `bypassPermissions` sounds like a footgun, but 
 
 The model ends every run with a JSON summary: files changed, tests run, confidence. Nice for the PR body. Not evidence.
 
-The harness runs the repo's checks itself, and those commands come from operator config, never from the repo or the ticket. It computes the diff itself. If a run claims it reproduced a bug and the harness didn't see the failing test, there is no PR. A diff the harness could verify may touch up to 50 files or 3,000 lines. One it couldn't verify is capped at 20 files or 1,000.
+The harness runs the repo's checks itself (when the repo has any, more on that below), and those commands come from operator config, never from the repo or the ticket. It computes the diff itself. If a run claims it reproduced a bug and the harness didn't see the failing test, there is no PR. A diff the harness could verify may touch up to 50 files or 3,000 lines. One it couldn't verify is capped at 20 files or 1,000.
 
 And every loop has a counter, because an autonomous system that can loop will loop: attempts, revision rounds, turns, wall clock, cost per ticket, a daily budget. A crashed ticket gets reclaimed at most five times before it's declared poison. Hit a cap and the ticket is labelled failed with a comment explaining why. Never dropped silently.
 
@@ -116,15 +116,23 @@ Same logic for lessons learned. After a merge, a cheap run extracts zero to thre
 
 **The revise run faked screenshot baselines.** A visual regression check failed, and the revise run "fixed" it by recoloring pixels in the baseline PNGs. The plan forbade this, but the revise prompt didn't contain the plan. Fabricated artifacts that pass CI are the worst failure an autonomous agent can have, because everything looks green.
 
-### Be honest: it's not perfect
+### The tradeoffs, honestly
 
-I'd rather list these myself than have you find them.
+Here's the context I left out so far. Most of what we point this at is legacy. Old .NET Framework services, VB6-era desktop apps, x86-only builds that will never run on ARM, and in most repos, no tests at all. That's not an edge case for us. It's the portfolio. Every tradeoff below follows from it.
 
-- Token exfiltration is an accepted risk. Outbound network is open, so an injected "test" could leak the engine token. It's documented, with a rotate runbook.
-- Containers aren't VMs. A microVM-per-run backend is designed, not built.
-- Plan approval is a comment. No approver role check yet. Fine for a team that trusts itself.
-- Windows-only .NET Framework or VB6 won't build in a Linux container. In a legacy portfolio, that can be most of the repos.
-- It's only as good as the ticket. A lot of tickets bounce before any code exists. That's correct, and it annoys people.
+**No tests means less verification.** The harness can only verify what it can run, and on a repo with no test suite there is very little to run. So most of our diffs land in the smaller cap (20 files or 1,000 lines), verification moves to the repo's CI after the PR exists, when there is one, and the human reviewer carries more of the weight. Smaller changes, more careful review. I'm fine with that trade.
+
+**x86 only, and sometimes not Linux at all.** These apps don't run on ARM, so the agent runs on x86 instances and an x86 toolchain image. No cheaper ARM boxes. And Windows-only .NET Framework or VB6 won't build in a Linux container at all, so for those the harness can't even compile the change. The plan gate and the reviewer do the heavy lifting there.
+
+**Open egress.** Outbound network is open, so an injected "test" could leak the engine token. Accepted, documented, with a rotate runbook.
+
+**Containers, not VMs.** A kernel escape breaks the model. A microVM-per-run backend is designed, not built.
+
+**Approval is a comment.** No approver role check yet. Fine for a team that trusts itself.
+
+**It's only as good as the ticket.** A lot of tickets bounce before any code exists. That's correct, and it annoys people.
+
+And despite all of that, the results were good. On code nobody wants to touch, with no tests to lean on, a planned, small, reviewed draft PR turned out to be a very good deal. The constraints didn't kill the idea. They just moved more of the safety into the plan and the review, which is where it belonged anyway.
 
 The model can still be confidently wrong. Everything above narrows what a wrong model can do. None of it makes the model right. The last line of defense is a human reading a draft PR, on purpose.
 
@@ -137,6 +145,6 @@ The model can still be confidently wrong. Everything above narrows what a wrong 
 5. **Verify in the harness.** Never take the model's word for "tests pass".
 6. **Probe your safety controls in the real runtime.** Ask me how I know.
 
-The agent doesn't replace anyone's judgment. It moves the human's job from writing the change to approving the plan and reviewing the diff. For a steady supply of small, well-specified tickets, that's a big shift. For one-line wishes, it's an expensive way to get a pushback.
+The agent doesn't replace anyone's judgment. It moves the human's job from writing the change to approving the plan and reviewing the diff. For a steady supply of small, well-specified tickets, even on legacy code with no tests, that's a big shift. For one-line wishes, it's an expensive way to get a pushback.
 
 The model writes the code. The harness does the work. Worth building.

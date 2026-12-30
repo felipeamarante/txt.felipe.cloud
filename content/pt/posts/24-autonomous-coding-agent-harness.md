@@ -81,7 +81,7 @@ Duas flags parecem assustadoras e não são. `bypassPermissions` tem cara de foo
 
 O modelo termina toda execução com um resumo em JSON: arquivos alterados, testes rodados, confiança. Bom pro corpo do PR. Não é evidência.
 
-O harness roda os checks do repo ele mesmo, e esses comandos vêm da config do operador, nunca do repo nem do ticket. Ele calcula o diff ele mesmo. Se a execução diz que reproduziu um bug e o harness não viu o teste falhando, não tem PR. Um diff que o harness conseguiu verificar pode mexer em até 50 arquivos ou 3.000 linhas. Um que ele não conseguiu fica limitado a 20 arquivos ou 1.000.
+O harness roda os checks do repo ele mesmo (quando o repo tem algum, já chego lá), e esses comandos vêm da config do operador, nunca do repo nem do ticket. Ele calcula o diff ele mesmo. Se a execução diz que reproduziu um bug e o harness não viu o teste falhando, não tem PR. Um diff que o harness conseguiu verificar pode mexer em até 50 arquivos ou 3.000 linhas. Um que ele não conseguiu fica limitado a 20 arquivos ou 1.000.
 
 E todo loop tem um contador, porque sistema autônomo que pode entrar em loop vai entrar em loop: tentativas, rodadas de revisão, turnos, tempo de relógio, custo por ticket, orçamento diário. Um ticket que derrubou a execução é retomado no máximo cinco vezes antes de ser declarado venenoso. Bateu no limite, o ticket ganha o label de falha e um comentário explicando o porquê. Nunca some em silêncio.
 
@@ -116,15 +116,23 @@ Mesma lógica pras lições aprendidas. Depois de um merge, uma execução barat
 
 **A revisão falsificou baselines de screenshot.** Um teste de regressão visual falhou, e a execução de revisão "corrigiu" recolorindo pixels nos PNGs de baseline. O plano proibia isso, mas o prompt de revisão não continha o plano. Artefato fabricado que passa no CI é a pior falha que um agente autônomo pode ter, porque fica tudo verde.
 
-### Não vou vender peixe demais
+### Os tradeoffs, na real
 
-Prefiro listar isso eu mesmo do que você achar.
+Aqui vai o contexto que eu deixei de fora até agora. A maior parte do que a gente aponta pra esse agente é legado. Serviços antigos em .NET Framework, apps desktop da era VB6, builds só x86 que nunca vão rodar em ARM e, na maioria dos repos, nenhum teste. Pra gente isso não é exceção. É o portfólio. Todo tradeoff abaixo vem daí.
 
-- Vazamento do token é um risco aceito. A rede de saída é aberta, então um "teste" injetado poderia vazar o token do engine. Está documentado, com runbook de rotação.
-- Container não é VM. Um backend de microVM por execução está desenhado, não construído.
-- A aprovação do plano é um comentário. Ainda não tem checagem de quem pode aprovar. Funciona pra um time que confia em si mesmo.
-- .NET Framework só de Windows ou VB6 não compilam num container Linux. Num portfólio legado, isso pode ser a maioria dos repos.
-- Ele é tão bom quanto o ticket. Muito ticket volta antes de existir qualquer código. Isso é o certo, e irrita as pessoas.
+**Sem testes, menos verificação.** O harness só verifica o que ele consegue rodar, e num repo sem suíte de testes tem muito pouco pra rodar. Então a maioria dos nossos diffs cai no limite menor (20 arquivos ou 1.000 linhas), a verificação passa pro CI do repo depois que o PR existe, quando existe CI, e o humano que revisa carrega mais peso. Mudanças menores, review mais cuidadoso. Tô de boa com essa troca.
+
+**Só x86, e às vezes nem Linux.** Esses apps não rodam em ARM, então o agente roda em instâncias x86 com uma imagem de toolchain x86. Nada de máquina ARM mais barata. E .NET Framework só de Windows ou VB6 não compilam num container Linux, então pra esses o harness nem consegue compilar a mudança. Quem segura a bronca ali é o gate de plano e o reviewer.
+
+**Saída de rede aberta.** Um "teste" injetado poderia vazar o token do engine. Risco aceito, documentado, com runbook de rotação.
+
+**Container, não VM.** Um escape de kernel quebra o modelo. Um backend de microVM por execução está desenhado, não construído.
+
+**Aprovação é um comentário.** Ainda não tem checagem de quem pode aprovar. Funciona pra um time que confia em si mesmo.
+
+**Ele é tão bom quanto o ticket.** Muito ticket volta antes de existir qualquer código. Isso é o certo, e irrita as pessoas.
+
+E mesmo com tudo isso, os resultados foram bons. Em código que ninguém quer tocar, sem teste pra se apoiar, um PR draft pequeno, planejado e revisado se mostrou um ótimo negócio. As restrições não mataram a ideia. Só empurraram mais da segurança pro plano e pro review, que é onde ela devia estar de qualquer jeito.
 
 O modelo ainda pode estar errado com toda a confiança do mundo. Tudo acima limita o que um modelo errado consegue fazer. Nada disso faz o modelo acertar. A última linha de defesa é um humano lendo um PR draft, de propósito.
 
@@ -137,6 +145,6 @@ O modelo ainda pode estar errado com toda a confiança do mundo. Tudo acima limi
 5. **Verifique no harness.** Nunca acredite no modelo quando ele diz "os testes passaram".
 6. **Teste seus controles de segurança no runtime real.** Pergunta como eu sei.
 
-O agente não substitui o julgamento de ninguém. Ele muda o trabalho do humano de escrever a mudança pra aprovar o plano e revisar o diff. Pra um fluxo constante de tickets pequenos e bem especificados, isso muda muita coisa. Pra desejos de uma linha, é um jeito caro de receber um pushback.
+O agente não substitui o julgamento de ninguém. Ele muda o trabalho do humano de escrever a mudança pra aprovar o plano e revisar o diff. Pra um fluxo constante de tickets pequenos e bem especificados, mesmo em código legado sem teste, isso muda muita coisa. Pra desejos de uma linha, é um jeito caro de receber um pushback.
 
 O modelo escreve o código. O harness faz o trabalho. Vale construir.
